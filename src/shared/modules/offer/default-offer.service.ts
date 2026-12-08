@@ -7,27 +7,62 @@ import {inject} from 'inversify';
 import {Logger} from '../../libs/logger/index.js';
 import {UpdateOfferDto} from './dto/update-offer.dto.js';
 import {DEFAULT_OFFER_COUNT, PREMIUM_OFFER_COUNT} from './offer.constant.js';
+import {AuthorizedUserDto} from '../user/dto/authorized-user.dto.js';
+import {UserEntity} from '../user/index.js';
 
 export class DefaultOfferService implements OfferService {
   constructor(
     @inject(Component.Logger) private readonly logger: Logger,
-    @inject(Component.OfferModel) private readonly offerModel: types.ModelType<OfferEntity>
+    @inject(Component.OfferModel) private readonly offerModel: types.ModelType<OfferEntity>,
+    @inject(Component.UserModel) private readonly userModel: types.ModelType<UserEntity>
   ) {}
 
-  public async create(dto: CreateOfferDto): Promise<DocumentType<OfferEntity>> {
+  public async create(dto: CreateOfferDto, authDto: AuthorizedUserDto): Promise<DocumentType<OfferEntity>> {
+    const user = await this.userModel
+      .findOne({ email: authDto.email })
+      .exec();
+
+    if (!user) {
+      return Promise.reject(new Error('Пользователь с таким email не найден'));
+    }
+    if (authDto.token !== user.token) {
+      return Promise.reject(new Error('Пользователь не авторизован'));
+    }
+
     const result = await this.offerModel.create(dto);
     this.logger.info(`New category created: ${dto.title}`);
     return result;
   }
 
-  updateById(id: string, dto: UpdateOfferDto): Promise<DocumentType<OfferEntity> | null> {
+  public async updateById(id: string, dto: UpdateOfferDto, authDto: AuthorizedUserDto): Promise<DocumentType<OfferEntity> | null> {
+    const user = await this.userModel
+      .findOne({ email: authDto.email })
+      .exec();
+
+    if (!user) {
+      return Promise.reject(new Error('Пользователь с таким email не найден'));
+    }
+    if (authDto.token !== user.token) {
+      return Promise.reject(new Error('Пользователь не авторизован'));
+    }
+
     return this.offerModel
       .findByIdAndUpdate(id, dto, {new: true})
       // .populate(['author'])
       .exec();
   }
 
-  deleteById(id: string): Promise<DocumentType<OfferEntity> | null> {
+  public async deleteById(id: string, authDto: AuthorizedUserDto): Promise<DocumentType<OfferEntity> | null> {
+    const user = await this.userModel
+      .findOne({ email: authDto.email })
+      .exec();
+
+    if (!user) {
+      return Promise.reject(new Error('Пользователь с таким email не найден'));
+    }
+    if (authDto.token !== user.token) {
+      return Promise.reject(new Error('Пользователь не авторизован'));
+    }
     return this.offerModel
       .findByIdAndDelete(id)
       .exec();
