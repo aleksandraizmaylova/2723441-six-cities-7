@@ -49,7 +49,7 @@ export class ImportCommand implements Command {
       guestsCount: offer.guestsCount,
       rentalCost: offer.rentalCost,
       amenities: offer.amenities,
-      author: offer.author,
+      authorId: offer.author,
       coordinates: offer.coordinates,
     }, { email: 'import_command@cli.app', token: '' });
   }
