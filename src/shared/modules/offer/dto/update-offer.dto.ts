@@ -13,7 +13,7 @@ import {
   IsArray,
   IsBoolean,
   IsDateString,
-  IsIn, IsInstance, IsInt, IsMongoId, IsNumber, IsOptional,
+  IsIn, IsInstance, IsInt, IsNumber, IsOptional,
   IsString, Max,
   MaxLength, Min,
   MinLength
@@ -88,9 +88,7 @@ export class UpdateOfferDto {
   @IsIn(Amenities, { each: true, message: CreateOfferValidationMessage.amenities.invalidAmenityFormat })
   public amenities?: Amenity[];
 
-  @IsOptional()
-  @IsMongoId({ message: CreateOfferValidationMessage.authorId.invalidId })
-  public authorId?: string;
+  public authorId!: string;
 
   @IsOptional()
   @IsInstance(Coordinates, {message: CreateOfferValidationMessage.coordinates.invalidFormat })

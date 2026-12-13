@@ -2,7 +2,7 @@ import { inject, injectable } from 'inversify';
 import { Request, Response } from 'express';
 import {
   BaseController, DocumentExistsMiddleware,
-  HttpMethod,
+  HttpMethod, PrivateRouteMiddleware,
   ValidateDtoMiddleware,
   ValidateObjectIdMiddleware
 } from '../../libs/rest/index.js';
@@ -13,11 +13,11 @@ import { fillDTO } from '../../helpers/index.js';
 import { OfferRdo, FullOfferRdo } from './rdo/offer.rdo.js';
 import { CreateOfferDto } from './dto/create-offer.dto.js';
 import { UpdateOfferDto } from './dto/update-offer.dto.js';
-import { AuthorizedUserDto } from '../user/dto/authorized-user.dto.js';
 import { UserService } from '../user/index.js';
 import { ParamOfferId } from './type/param-offerid.type.js';
-import {CommentRdo, CommentService, CreateCommentDto} from '../comment/index.js';
+import { CommentRdo, CommentService, CreateCommentDto } from '../comment/index.js';
 import { CreateCommentRequest } from '../comment/types/create-comment-request.type.js';
+import { CheckAuthorMiddleware } from '../../libs/rest/middleware/check-author.middleware.js';
 
 @injectable()
 export class OfferController extends BaseController {
@@ -36,19 +36,23 @@ export class OfferController extends BaseController {
       path: '/create',
       method: HttpMethod.Post,
       handler: this.create,
-      middlewares: [new ValidateDtoMiddleware(CreateOfferDto)]
+      middlewares: [
+        new PrivateRouteMiddleware(),
+        new ValidateDtoMiddleware(CreateOfferDto)
+      ]
     });
     this.addRoute({
       path: '/favourite',
       method: HttpMethod.Get,
       handler: this.getFavourites,
-      middlewares: [new ValidateDtoMiddleware(AuthorizedUserDto)] //?
+      middlewares: [new PrivateRouteMiddleware()]
     });
     this.addRoute({
       path: '/favourite/:offerId/add',
       method: HttpMethod.Post,
       handler: this.addFavourite,
       middlewares: [
+        new PrivateRouteMiddleware(),
         new ValidateObjectIdMiddleware('offerId'),
         new DocumentExistsMiddleware(this.offerService, 'Offer', 'offerId'),
       ]
@@ -58,6 +62,7 @@ export class OfferController extends BaseController {
       method: HttpMethod.Delete,
       handler: this.deleteFavourite,
       middlewares: [
+        new PrivateRouteMiddleware(),
         new ValidateObjectIdMiddleware('offerId'),
         new DocumentExistsMiddleware(this.offerService, 'Offer', 'offerId'),
       ]
@@ -76,9 +81,10 @@ export class OfferController extends BaseController {
       method: HttpMethod.Patch,
       handler: this.update,
       middlewares: [
+        new PrivateRouteMiddleware(),
         new ValidateObjectIdMiddleware('offerId'),
         new ValidateDtoMiddleware(UpdateOfferDto),
-        new DocumentExistsMiddleware(this.offerService, 'Offer', 'offerId'),
+        new CheckAuthorMiddleware(this.offerService, 'Offer', 'offerId'),
       ]
     });
     this.addRoute({
@@ -86,8 +92,9 @@ export class OfferController extends BaseController {
       method: HttpMethod.Delete,
       handler: this.delete,
       middlewares: [
+        new PrivateRouteMiddleware(),
         new ValidateObjectIdMiddleware('offerId'),
-        new DocumentExistsMiddleware(this.offerService, 'Offer', 'offerId'),
+        new CheckAuthorMiddleware(this.offerService, 'Offer', 'offerId'),
       ]
     });
     this.addRoute({ path: '/:city/premium',
@@ -109,6 +116,7 @@ export class OfferController extends BaseController {
       method: HttpMethod.Post,
       handler: this.createComment,
       middlewares: [
+        new PrivateRouteMiddleware(),
         new ValidateObjectIdMiddleware('offerId'),
         new ValidateDtoMiddleware(CreateCommentDto),
         new DocumentExistsMiddleware(this.offerService, 'Offer', 'offerId'),
@@ -116,73 +124,73 @@ export class OfferController extends BaseController {
     });
   }
 
-  public async index(_req: Request, res: Response): Promise<void> {
-    const offers = await this.offerService.find();
+  public async index(req: Request, res: Response): Promise<void> {
+    const offers = await this.offerService.find(req.tokenPayload);
     this.ok(res, fillDTO(OfferRdo, offers));
   }
 
   public async create(
-    { body }: Request<Record<string, unknown>, Record<string, unknown>, { createDto: CreateOfferDto, authDto: AuthorizedUserDto }>,
+    { body, tokenPayload }: Request<Record<string, unknown>, Record<string, unknown>, CreateOfferDto>,
     res: Response
   ): Promise<void> {
-    const result = await this.offerService.create(body.createDto, body.authDto);
+    const result = await this.offerService.create({ ...body, authorId: tokenPayload.id });
     this.created(res, fillDTO(FullOfferRdo, result));
   }
 
   public async show(
-    { params }: Request<ParamOfferId>,
+    { params, tokenPayload }: Request<ParamOfferId>,
     res: Response
   ): Promise<void> {
-    const offer = await this.offerService.findById(params.offerId);
+    const offer = await this.offerService.findById(tokenPayload, params.offerId);
     this.ok(res, fillDTO(FullOfferRdo, offer));
   }
 
   public async update(
-    { params, body }: Request<ParamOfferId, Record<string, unknown>, { updateDto: UpdateOfferDto, authDto: AuthorizedUserDto }>,
+    { params, body, tokenPayload }: Request<ParamOfferId, Record<string, unknown>, UpdateOfferDto>,
     res: Response
   ): Promise<void> {
-    const result = await this.offerService.updateById(params.offerId, body.updateDto, body.authDto);
+    const result = await this.offerService.updateById(params.offerId, { ...body, authorId: tokenPayload.id });
     this.ok(res, fillDTO(FullOfferRdo, result));
   }
 
   public async delete(
-    { params, body }: Request<ParamOfferId, Record<string, unknown>, AuthorizedUserDto>,
+    { params, tokenPayload }: Request<ParamOfferId>,
     res: Response
   ): Promise<void> {
-    const offer = await this.offerService.deleteById(params.offerId, body);
+    const offer = await this.offerService.deleteById(params.offerId, tokenPayload.id);
     await this.commentService.deleteByOfferId(params.offerId);
     this.noContent(res, offer);
   }
 
   public async getPremiumByCity(
-    { params }: Request<{city: City}>,
+    { params, tokenPayload }: Request<{city: City}>,
     res: Response
   ): Promise<void> {
-    const offers = await this.offerService.findPremiumByCity(params.city);
+    const offers = await this.offerService.findPremiumByCity(tokenPayload, params.city);
     this.ok(res, fillDTO(OfferRdo, offers));
   }
 
   public async getFavourites(
-    { body }: Request<Record<string, unknown>, Record<string, unknown>, AuthorizedUserDto>,
+    { tokenPayload }: Request,
     res: Response
   ): Promise<void> {
-    const offers = await this.userService.getFavourites(body);
+    const offers = await this.userService.getFavourites(tokenPayload.id);
     this.ok(res, fillDTO(OfferRdo, offers));
   }
 
   public async addFavourite(
-    { params, body }: Request<ParamOfferId, Record<string, unknown>, AuthorizedUserDto>,
+    { params, tokenPayload }: Request<ParamOfferId>,
     res: Response
   ): Promise<void> {
-    const offer = await this.userService.addFavourite(body, params.offerId);
+    const offer = await this.userService.addFavourite(tokenPayload.id, params.offerId);
     this.ok(res, fillDTO(FullOfferRdo, offer));
   }
 
   public async deleteFavourite(
-    { params, body }: Request<ParamOfferId, Record<string, unknown>, AuthorizedUserDto>,
+    { params, tokenPayload }: Request<ParamOfferId>,
     res: Response
   ): Promise<void> {
-    await this.userService.deleteFavourite(body, params.offerId);
+    await this.userService.deleteFavourite(tokenPayload.id, params.offerId);
     this.noContent(res, null);
   }
 
@@ -192,10 +200,10 @@ export class OfferController extends BaseController {
   }
 
   public async createComment(
-    { body }: CreateCommentRequest,
+    { body, tokenPayload }: CreateCommentRequest,
     res: Response
   ): Promise<void> {
-    const comment = await this.commentService.create(body);
+    const comment = await this.commentService.create({ ...body, userId: tokenPayload.id });
     await this.offerService.incCommentCount(body.offerId);
     this.created(res, fillDTO(CommentRdo, comment));
   }

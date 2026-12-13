@@ -3,11 +3,9 @@ import { DocumentType, types } from '@typegoose/typegoose';
 import { UserEntity } from './user.entity.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { inject, injectable } from 'inversify';
-import { Component, Token} from '../../types/index.js';
-import {Logger} from '../../libs/logger/index.js';
-import {LoginUserDto} from './dto/login-user.dto.js';
+import { Component } from '../../types/index.js';
+import { Logger } from '../../libs/logger/index.js';
 import { OfferEntity } from '../offer/index.js';
-import {AuthorizedUserDto} from './dto/authorized-user.dto.js';
 
 @injectable()
 export class DefaultUserService implements UserService {
@@ -17,16 +15,13 @@ export class DefaultUserService implements UserService {
   ) {
   }
 
-  public async addFavourite(dto: AuthorizedUserDto, offerId: string): Promise<DocumentType<UserEntity> | null> {
+  public async addFavourite(userId: string, offerId: string): Promise<DocumentType<UserEntity> | null> {
     const user = await this.userModel
-      .findOne({ email: dto.email })
+      .findById(userId)
       .exec();
 
     if (!user) {
-      return Promise.reject(new Error('Пользователь с таким email не найден'));
-    }
-    if (dto.token !== user.token) {
-      return Promise.reject(new Error(`Пользователь не авторизован\n${dto.token}\n${user.token}`));
+      return Promise.reject(new Error('Пользователь не найден'));
     }
 
     return this.userModel.findByIdAndUpdate(
@@ -35,16 +30,13 @@ export class DefaultUserService implements UserService {
       { returnDocument: 'after' });
   }
 
-  public async deleteFavourite(dto: AuthorizedUserDto, offerId: string): Promise<DocumentType<UserEntity> | null> {
+  public async deleteFavourite(userId: string, offerId: string): Promise<DocumentType<UserEntity> | null> {
     const user = await this.userModel
-      .findOne({ email: dto.email })
+      .findById(userId)
       .exec();
 
     if (!user) {
-      return Promise.reject(new Error('Пользователь с таким email не найден'));
-    }
-    if (dto.token !== user.token) {
-      return Promise.reject(new Error('Пользователь не авторизован'));
+      return Promise.reject(new Error('Пользователь не найден'));
     }
 
     return this.userModel.findByIdAndUpdate(
@@ -53,55 +45,25 @@ export class DefaultUserService implements UserService {
       { returnDocument: 'after' });
   }
 
-  public async getFavourites(dto: AuthorizedUserDto): Promise<DocumentType<OfferEntity>[]> {
+  public async getFavourites(userId: string): Promise<DocumentType<OfferEntity>[]> {
     const user = await this.userModel
-      .findOne({ email: dto.email })
+      .findById(userId)
       .populate<{ favouriteOffers: DocumentType<OfferEntity>[] }>('favouriteOffers')
       .exec();
 
     if (!user) {
-      return Promise.reject(new Error('Пользователь с таким email не найден'));
-    }
-    if (dto.token !== user.token) {
-      return Promise.reject(new Error('Пользователь не авторизован'));
+      return Promise.reject(new Error('Пользователь не найден'));
     }
 
     return user.favouriteOffers;
   }
 
-  public async login(dto: LoginUserDto, salt: string): Promise<Token> {
-    const user = await this.findByEmail(dto.email);
-    if (!user || !user.verifyPassword(dto.password, salt)) {
-      return Promise.reject(new Error('Неверный логин или пароль'));
-    }
-    const token = user.generateToken();
-    await user.save();
-    return token;
-  }
-
-  public async logout(dto: AuthorizedUserDto): Promise<void> {
-    const user = await this.findByEmail(dto.email);
+  public async logout(email: string): Promise<void> {
+    const user = await this.findByEmail(email);
     if (!user) {
       return Promise.reject(new Error('Пользователь с таким email не найден'));
-    }
-    if (dto.token !== user.token) {
-      return Promise.reject(new Error('Пользователь не авторизован'));
     }
     user.removeToken();
-  }
-
-  public async checkState(dto: AuthorizedUserDto): Promise<DocumentType<UserEntity> | null> {
-    const user = await this.findByEmail(dto.email);
-    if (!user) {
-      return Promise.reject(new Error('Пользователь с таким email не найден'));
-    }
-    if (dto.token !== user.token) {
-      return Promise.reject(new Error('Пользователь не авторизован'));
-    }
-    return this.userModel
-      .findOne({ email: dto.email})
-      .select('-password')
-      .exec();
   }
 
   public async create(dto: CreateUserDto, salt: string): Promise<DocumentType<UserEntity>> {

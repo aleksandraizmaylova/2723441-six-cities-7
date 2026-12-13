@@ -1,11 +1,12 @@
 import { inject, injectable } from 'inversify';
-import {Request, Response} from 'express';
+import { Request, Response } from 'express';
 import {
   BaseController,
-  HttpMethod,
   HttpError,
+  HttpMethod,
+  UploadFileMiddleware,
   ValidateDtoMiddleware,
-  ValidateObjectIdMiddleware, UploadFileMiddleware
+  ValidateObjectIdMiddleware
 } from '../../libs/rest/index.js';
 import { Logger } from '../../libs/logger/index.js';
 import { Component } from '../../types/index.js';
@@ -16,9 +17,10 @@ import { Config, RestSchema } from '../../libs/config/index.js';
 import { fillDTO } from '../../helpers/index.js';
 import { UserRdo } from './rdo/user.rdo.js';
 import { LoginUserRequest } from './login-user-request.type.js';
-import { CheckUserRequest } from './check-user-request.type.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
-import {LoginUserDto} from './dto/login-user.dto.js';
+import { LoginUserDto } from './dto/login-user.dto.js';
+import { AuthService } from '../auth/index.js';
+import { LoggedUserRdo } from './rdo/logged-user.rdo.js';
 
 @injectable()
 export class UserController extends BaseController {
@@ -26,6 +28,7 @@ export class UserController extends BaseController {
     @inject(Component.Logger) protected readonly logger: Logger,
     @inject(Component.UserService) private readonly userService: UserService,
     @inject(Component.Config) private readonly configService: Config<RestSchema>,
+    @inject(Component.AuthService) private readonly authService: AuthService,
   ) {
     super(logger);
     this.logger.info('Register routes for UserController…');
@@ -77,41 +80,32 @@ export class UserController extends BaseController {
     { body }: LoginUserRequest,
     res: Response,
   ): Promise<void> {
-    const existsUser = await this.userService.findByEmail(body.email);
-
-    if (!existsUser) {
-      throw new HttpError(
-        StatusCodes.UNAUTHORIZED,
-        `User with email ${body.email} not found.`,
-        'UserController',
-      );
-    }
-
-    const result = await this.userService.login(body, this.configService.get('SALT'));
-    this.ok(res, result);
+    const user = await this.authService.verify(body);
+    const token = await this.authService.authenticate(user);
+    this.ok(res, fillDTO(LoggedUserRdo, { email: user.email, token }));
   }
 
   public async check(
-    { body }: CheckUserRequest,
+    { tokenPayload: { email }}: Request,
     res: Response,
   ): Promise<void> {
-    const result = await this.userService.checkState(body);
+    const result = await this.userService.findByEmail(email);
     if (!result) {
       throw new HttpError(
         StatusCodes.UNAUTHORIZED,
-        `User with email ${body.email} not found.`,
-        'UserController',
+        'Unauthorized',
+        'UserController'
       );
     }
 
-    this.ok(res, fillDTO(UserRdo, result));
+    this.ok(res, fillDTO(LoggedUserRdo, result));
   }
 
   public async logout(
-    { body }: CheckUserRequest,
+    { tokenPayload: { email }}: Request,
     res: Response,
   ) {
-    await this.userService.logout(body);
+    await this.userService.logout(email);
     this.noContent(res, null);
   }
 

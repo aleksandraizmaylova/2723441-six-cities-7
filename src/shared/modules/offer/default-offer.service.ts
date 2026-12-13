@@ -7,7 +7,7 @@ import {inject} from 'inversify';
 import {Logger} from '../../libs/logger/index.js';
 import {UpdateOfferDto} from './dto/update-offer.dto.js';
 import {DEFAULT_OFFER_COUNT, PREMIUM_OFFER_COUNT} from './offer.constant.js';
-import {AuthorizedUserDto} from '../user/dto/authorized-user.dto.js';
+import {TokenPayload} from '../auth/index.js';
 import {UserEntity} from '../user/index.js';
 
 export class DefaultOfferService implements OfferService {
@@ -17,78 +17,96 @@ export class DefaultOfferService implements OfferService {
     @inject(Component.UserModel) private readonly userModel: types.ModelType<UserEntity>
   ) {}
 
-  public async create(dto: CreateOfferDto, authDto: AuthorizedUserDto): Promise<DocumentType<OfferEntity>> {
-    const user = await this.userModel
-      .findOne({ email: authDto.email })
-      .exec();
-
-    if (!user) {
-      return Promise.reject(new Error('Пользователь с таким email не найден'));
-    }
-    if (authDto.token !== user.token) {
-      return Promise.reject(new Error('Пользователь не авторизован'));
-    }
-
+  public async create(dto: CreateOfferDto): Promise<DocumentType<OfferEntity>> {
     const result = await this.offerModel.create(dto);
-    this.logger.info(`New category created: ${dto.title}`);
+    this.logger.info(`New offer created: ${dto.title}`);
     return result;
   }
 
-  public async updateById(id: string, dto: UpdateOfferDto, authDto: AuthorizedUserDto): Promise<DocumentType<OfferEntity> | null> {
-    const user = await this.userModel
-      .findOne({ email: authDto.email })
-      .exec();
-
-    if (!user) {
-      return Promise.reject(new Error('Пользователь с таким email не найден'));
-    }
-    if (authDto.token !== user.token) {
-      return Promise.reject(new Error('Пользователь не авторизован'));
-    }
-
+  public async updateById(id: string, dto: UpdateOfferDto): Promise<DocumentType<OfferEntity> | null> {
     return this.offerModel
       .findByIdAndUpdate(id, dto, {new: true})
       // .populate(['author'])
       .exec();
   }
 
-  public async deleteById(id: string, authDto: AuthorizedUserDto): Promise<DocumentType<OfferEntity> | null> {
-    const user = await this.userModel
-      .findOne({ email: authDto.email })
-      .exec();
-
-    if (!user) {
-      return Promise.reject(new Error('Пользователь с таким email не найден'));
-    }
-    if (authDto.token !== user.token) {
-      return Promise.reject(new Error('Пользователь не авторизован'));
-    }
+  public async deleteById(id: string): Promise<DocumentType<OfferEntity> | null> {
     return this.offerModel
       .findByIdAndDelete(id)
       .exec();
   }
 
-  findById(id: string): Promise<DocumentType<OfferEntity> | null> {
-    return this.offerModel
+  public async findById(tokenPayload: TokenPayload, id: string): Promise<DocumentType<OfferEntity> | null> {
+    const offer = await this.offerModel
       .findById(id)
       // .populate(['author'])
       .exec();
+
+    if (!offer) {
+      return null;
+    }
+    const user = await this.userModel
+      .findById(tokenPayload.id)
+      .select('favouriteOffers')
+      .exec();
+    const favouriteIds = new Set(
+      user?.favouriteOffers?.map((favId) => favId.toString()) ?? []
+    );
+
+    offer.isFavourite = favouriteIds.has(offer._id.toString());
+    return offer;
   }
 
-  public async find(count? : number): Promise<DocumentType<OfferEntity>[]> {
+  public async find(tokenPayload: TokenPayload, count? : number): Promise<DocumentType<OfferEntity>[]> {
     const limit = count ?? DEFAULT_OFFER_COUNT;
-    return this.offerModel
+    const offers = await this.offerModel
       .find()
       .sort({ createdAt: SortType.Down })
       .limit(limit)
       .exec();
+
+    if (!tokenPayload) {
+      return offers;
+    }
+
+    const user = await this.userModel
+      .findById(tokenPayload.id)
+      .select('favouriteOffers')
+      .exec();
+    const favouriteIds = new Set(
+      user?.favouriteOffers?.map((favId) => favId.toString()) ?? []
+    );
+
+    for (const offer of offers) {
+      offer.isFavourite = favouriteIds.has(offer._id.toString());
+    }
+
+    return offers;
   }
 
-  findPremiumByCity(city: City): Promise<DocumentType<OfferEntity>[]> {
-    return this.offerModel
+  public async findPremiumByCity(tokenPayload: TokenPayload, city: City): Promise<DocumentType<OfferEntity>[]> {
+    const offers = await this.offerModel
       .find({ city: city }, {}, {PREMIUM_OFFER_COUNT})
       .sort({ createdAt: SortType.Down })
       .exec();
+
+    if (!tokenPayload) {
+      return offers;
+    }
+
+    const user = await this.userModel
+      .findById(tokenPayload.id)
+      .select('favouriteOffers')
+      .exec();
+    const favouriteIds = new Set(
+      user?.favouriteOffers?.map((favId) => favId.toString()) ?? []
+    );
+
+    for (const offer of offers) {
+      offer.isFavourite = favouriteIds.has(offer._id.toString());
+    }
+
+    return offers;
   }
 
   incCommentCount(offerId: string): Promise<DocumentType<OfferEntity> | null> {
@@ -109,9 +127,16 @@ export class DefaultOfferService implements OfferService {
       .exec();
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars,@typescript-eslint/ban-ts-comment
-  // @ts-ignore
   public async exists(documentId: string): Promise<boolean> {
-    return false; // заглушка
+    return (await this.offerModel.exists({_id: documentId})) !== null;
+  }
+
+  public async checkAuthor(documentId: string, authorId: string): Promise<boolean> {
+    const offer = await this.offerModel.findById(documentId).exec();
+    if (!offer) {
+      return false;
+    }
+
+    return offer.author?.toString() === authorId;
   }
 }
