@@ -28,7 +28,7 @@ export class UserEntity extends defaultClasses.TimeStamps implements User {
   public password: string;
 
   @prop({required: true, default: 'Standard', enum: UserTypes, type: () => String})
-  public type?: UserType;
+  public type: UserType;
 
   @prop({
     ref: OfferEntity,
@@ -47,7 +47,7 @@ export class UserEntity extends defaultClasses.TimeStamps implements User {
     this.avatarPath = userData.avatarPath ?? DEFAULT_AVATAR_PATH;
     this.password = '';
     this.token = undefined;
-    this.type = userData.type;
+    this.type = userData.type ?? 'Standard';
     this.favouriteOffers = [];
   }
 

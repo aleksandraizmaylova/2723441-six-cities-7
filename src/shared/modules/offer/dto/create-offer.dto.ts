@@ -11,7 +11,6 @@ import {
   IsArray,
   IsDateString,
   IsInt,
-  IsMongoId,
   Max,
   MaxLength,
   Min,
@@ -76,7 +75,6 @@ export class CreateOfferDto {
   @IsIn(Amenities, { each: true, message: CreateOfferValidationMessage.amenities.invalidAmenityFormat })
   public amenities!: Amenity[];
 
-  @IsMongoId({ message: CreateOfferValidationMessage.authorId.invalidId })
   public authorId!: string;
 
   @IsInstance(Coordinates, {message: CreateOfferValidationMessage.coordinates.invalidFormat })

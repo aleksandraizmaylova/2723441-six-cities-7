@@ -51,7 +51,7 @@ export class ImportCommand implements Command {
       amenities: offer.amenities,
       authorId: offer.author,
       coordinates: offer.coordinates,
-    }, { email: 'import_command@cli.app', token: '' });
+    });
   }
 
   public getName(): string {
