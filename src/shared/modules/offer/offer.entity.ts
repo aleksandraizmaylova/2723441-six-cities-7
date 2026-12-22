@@ -54,7 +54,7 @@ export class OfferEntity extends defaultClasses.TimeStamps {
   public amenities?: Amenity[];
 
   @prop({ ref: 'UserEntity', required: true })
-  public author!: Ref<UserEntity>;
+  public authorId!: Ref<UserEntity>;
 
   @prop({ required: false, default: 0 })
   public commentsCount!: number;

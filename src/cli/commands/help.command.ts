@@ -17,7 +17,7 @@ export class HelpCommand implements Command {
        --version:                   ${chalk.green('# выводит номер версии')}
        --help:                      ${chalk.green('# печатает этот текст')}
        --import <path>:             ${chalk.green('# импортирует данные из TSV')}
-       ${chalk.dim('--generate <n> <path> <url>  # пока не реализовано')}
+       --generate <n> <path> <url>: ${chalk.green('# генерирует произвольное количество тестовых данных')}
     `);
   }
 }

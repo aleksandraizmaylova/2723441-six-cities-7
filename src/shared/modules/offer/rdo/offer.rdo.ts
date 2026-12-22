@@ -56,7 +56,7 @@ export class FullOfferRdo extends OfferRdo {
   @Expose()
   public coordinates!: Coordinates;
 
-  @Expose()
+  @Expose({ name: 'authorId' })
   @Type(() => UserRdo)
   public author!: UserRdo;
 }

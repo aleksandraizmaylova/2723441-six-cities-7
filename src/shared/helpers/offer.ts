@@ -1,4 +1,4 @@
-import { isAccommodationType, isAmenityArray, isCity, Offer } from '../types/index.js';
+import { isAccommodationType, isAmenityArray, isCity, isUserType, Offer } from '../types/index.js';
 
 export function createOffer(offerData: string) : Offer {
   const [
@@ -15,10 +15,12 @@ export function createOffer(offerData: string) : Offer {
     guestsCount,
     rentalCost,
     amenities,
-    authorId,
+    author,
     commentsCount,
     coordinates
   ] = offerData.replace('\n', '').split('\t');
+
+  const [name, email, avatarPath, password, type] = author.split(';');
 
   return {
     title,
@@ -34,7 +36,13 @@ export function createOffer(offerData: string) : Offer {
     guestsCount: Number.parseInt(guestsCount, 10),
     rentalCost: Number.parseInt(rentalCost, 10),
     amenities: isAmenityArray(amenities.split(';')),
-    author: authorId,
+    author: {
+      name,
+      email,
+      avatarPath,
+      password,
+      type: isUserType(type) ?? 'Standard',
+    },
     commentsCount: Number.parseInt(commentsCount, 10),
     coordinates: {
       latitude: Number.parseFloat(coordinates.split(';')[0]),

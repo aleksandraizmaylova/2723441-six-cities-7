@@ -13,12 +13,14 @@ import {
   IsArray,
   IsBoolean,
   IsDateString,
-  IsIn, IsInstance, IsInt, IsNumber, IsOptional,
+  IsIn, IsInt, IsNumber, IsOptional,
   IsString, Max,
   MaxLength, Min,
-  MinLength
+  MinLength, ValidateNested
 } from 'class-validator';
 import { CreateOfferValidationMessage } from './create-offer.messages.js';
+import { Type } from 'class-transformer';
+import { CoordinatesDto } from './coordinates.dto.js';
 
 export class UpdateOfferDto {
   @IsOptional()
@@ -91,6 +93,7 @@ export class UpdateOfferDto {
   public authorId!: string;
 
   @IsOptional()
-  @IsInstance(Coordinates, {message: CreateOfferValidationMessage.coordinates.invalidFormat })
+  @ValidateNested()
+  @Type(() => CoordinatesDto)
   public coordinates?: Coordinates;
 }

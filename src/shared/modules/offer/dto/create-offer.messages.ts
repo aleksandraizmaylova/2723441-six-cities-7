@@ -58,5 +58,7 @@ export const CreateOfferValidationMessage = {
   },
   coordinates: {
     invalidFormat: 'Coordinates must have latitude and longitude',
+    latitude: 'latitude must be a valid latitude',
+    longitude: 'longitude must be a valid longitude',
   },
 } as const;

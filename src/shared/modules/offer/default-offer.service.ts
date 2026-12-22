@@ -20,13 +20,13 @@ export class DefaultOfferService implements OfferService {
   public async create(dto: CreateOfferDto): Promise<DocumentType<OfferEntity>> {
     const result = await this.offerModel.create(dto);
     this.logger.info(`New offer created: ${dto.title}`);
-    return result;
+    return result.populate('authorId');
   }
 
   public async updateById(id: string, dto: UpdateOfferDto): Promise<DocumentType<OfferEntity> | null> {
     return this.offerModel
       .findByIdAndUpdate(id, dto, {new: true})
-      // .populate(['author'])
+      .populate(['authorId'])
       .exec();
   }
 
@@ -39,12 +39,16 @@ export class DefaultOfferService implements OfferService {
   public async findById(tokenPayload: TokenPayload, id: string): Promise<DocumentType<OfferEntity> | null> {
     const offer = await this.offerModel
       .findById(id)
-      // .populate(['author'])
+      .populate(['authorId'])
       .exec();
 
     if (!offer) {
       return null;
     }
+    if(!tokenPayload || !tokenPayload.id) {
+      return offer;
+    }
+
     const user = await this.userModel
       .findById(tokenPayload.id)
       .select('favouriteOffers')
@@ -57,15 +61,15 @@ export class DefaultOfferService implements OfferService {
     return offer;
   }
 
-  public async find(tokenPayload: TokenPayload, count? : number): Promise<DocumentType<OfferEntity>[]> {
-    const limit = count ?? DEFAULT_OFFER_COUNT;
+  public async find(tokenPayload: TokenPayload, count? : string): Promise<DocumentType<OfferEntity>[]> {
+    const limit = Number(count ?? DEFAULT_OFFER_COUNT);
     const offers = await this.offerModel
       .find()
       .sort({ createdAt: SortType.Down })
       .limit(limit)
       .exec();
 
-    if (!tokenPayload) {
+    if (!tokenPayload || !tokenPayload.id) {
       return offers;
     }
 
@@ -86,11 +90,12 @@ export class DefaultOfferService implements OfferService {
 
   public async findPremiumByCity(tokenPayload: TokenPayload, city: City): Promise<DocumentType<OfferEntity>[]> {
     const offers = await this.offerModel
-      .find({ city: city }, {}, {PREMIUM_OFFER_COUNT})
+      .find({ city: city, isPremium: true })
       .sort({ createdAt: SortType.Down })
+      .limit(PREMIUM_OFFER_COUNT)
       .exec();
 
-    if (!tokenPayload) {
+    if (!tokenPayload || !tokenPayload.id) {
       return offers;
     }
 
@@ -111,7 +116,7 @@ export class DefaultOfferService implements OfferService {
 
   incCommentCount(offerId: string): Promise<DocumentType<OfferEntity> | null> {
     return this.offerModel
-      .findByIdAndUpdate(offerId, {'$inc': { commentCount: 1, }}).exec();
+      .findByIdAndUpdate(offerId, {'$inc': { commentsCount: 1, }}).exec();
   }
 
   updateRating(offerId: string, newRating: number): Promise<DocumentType<OfferEntity> | null> {
@@ -137,6 +142,6 @@ export class DefaultOfferService implements OfferService {
       return false;
     }
 
-    return offer.author?.toString() === authorId;
+    return offer.authorId?.toString() === authorId;
   }
 }

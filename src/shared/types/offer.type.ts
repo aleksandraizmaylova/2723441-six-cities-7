@@ -2,6 +2,7 @@ import { City } from './city.type.js';
 import { Coordinates } from './coordinates.type.js';
 import { AccommodationType } from './accommodation-type.type.js';
 import { Amenity } from './amenity.type.js';
+import { User } from './user.type.js';
 
 export type Offer = {
   title: string;
@@ -17,7 +18,7 @@ export type Offer = {
   guestsCount: number;
   rentalCost: number;
   amenities: Amenity[];
-  author: string;
+  author: User;
   commentsCount: number;
   coordinates: Coordinates;
 }

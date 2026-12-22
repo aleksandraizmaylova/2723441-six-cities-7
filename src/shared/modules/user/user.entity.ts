@@ -1,6 +1,6 @@
 import {defaultClasses, getModelForClass, prop, modelOptions, Ref} from '@typegoose/typegoose';
-import {Token, User, UserType, UserTypes} from '../../types/index.js';
-import {createSHA256, generateSessionToken} from '../../helpers/index.js';
+import {User, UserType, UserTypes} from '../../types/index.js';
+import {createSHA256} from '../../helpers/index.js';
 import {OfferEntity} from '../offer/index.js';
 
 export const DEFAULT_AVATAR_PATH = 'avatar.jpg';
@@ -37,27 +37,14 @@ export class UserEntity extends defaultClasses.TimeStamps implements User {
   })
   public favouriteOffers: Ref<OfferEntity>[];
 
-  @prop()
-  public token?: Token;
-
   constructor(userData: User) {
     super();
     this.name = userData.name;
     this.email = userData.email;
     this.avatarPath = userData.avatarPath ?? DEFAULT_AVATAR_PATH;
     this.password = '';
-    this.token = undefined;
     this.type = userData.type ?? 'Standard';
     this.favouriteOffers = [];
-  }
-
-  public generateToken() {
-    this.token = generateSessionToken();
-    return this.token;
-  }
-
-  public removeToken() {
-    this.token = undefined;
   }
 
   public setPassword(password: string, salt: string) {

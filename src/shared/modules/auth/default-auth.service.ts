@@ -51,5 +51,7 @@ export class DefaultAuthService implements AuthService {
     return user;
   }
 
-
+  public async logout(email: string): Promise<void> {
+    this.logger.info(`User ${email} logged out`);
+  }
 }
