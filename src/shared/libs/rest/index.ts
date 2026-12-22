@@ -14,3 +14,6 @@ export * from './middleware/document-exists.middleware.js';
 export * from './middleware/upload-file.middleware.js';
 export * from './middleware/parse-token.middleware.js';
 export * from './middleware/private-route.middleware.js';
+export * from './middleware/check-author.middleware.js';
+export * from './middleware/check-anonymous.middleware.js';
+export * from './middleware/validate-city.middleware.js';

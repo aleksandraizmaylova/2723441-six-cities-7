@@ -16,9 +16,11 @@ import {
   Min,
   MinLength,
   IsIn,
-  IsNumber, ArrayMinSize, ArrayMaxSize, IsBoolean, ArrayUnique, IsInstance, IsString
+  IsNumber, ArrayMinSize, ArrayMaxSize, IsBoolean, ArrayUnique, IsString, ValidateNested
 } from 'class-validator';
 import { CreateOfferValidationMessage } from './create-offer.messages.js';
+import { Type } from 'class-transformer';
+import { CoordinatesDto } from './coordinates.dto.js';
 
 export class CreateOfferDto {
   @MinLength(10, { message: CreateOfferValidationMessage.title.minLength })
@@ -77,6 +79,7 @@ export class CreateOfferDto {
 
   public authorId!: string;
 
-  @IsInstance(Coordinates, {message: CreateOfferValidationMessage.coordinates.invalidFormat })
+  @ValidateNested()
+  @Type(() => CoordinatesDto)
   public coordinates!: Coordinates;
 }

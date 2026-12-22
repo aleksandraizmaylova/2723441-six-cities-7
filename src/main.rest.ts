@@ -1,5 +1,5 @@
-import { RestApplication } from './rest/index.js';
 import 'reflect-metadata';
+import { RestApplication } from './rest/index.js';
 import { Container } from 'inversify';
 import { Component } from './shared/types/index.js';
 import { createRestApplicationContainer } from './rest/rest.container.js';

@@ -6,6 +6,7 @@ import { inject, injectable } from 'inversify';
 import { Component } from '../../types/index.js';
 import { Logger } from '../../libs/logger/index.js';
 import { OfferEntity } from '../offer/index.js';
+import { UploadAvatarDto } from './dto/upload-avatar.dto.js';
 
 @injectable()
 export class DefaultUserService implements UserService {
@@ -55,15 +56,12 @@ export class DefaultUserService implements UserService {
       return Promise.reject(new Error('Пользователь не найден'));
     }
 
-    return user.favouriteOffers;
-  }
-
-  public async logout(email: string): Promise<void> {
-    const user = await this.findByEmail(email);
-    if (!user) {
-      return Promise.reject(new Error('Пользователь с таким email не найден'));
+    const offers = user.favouriteOffers;
+    for (const offer of offers) {
+      offer.isFavourite = true;
     }
-    user.removeToken();
+
+    return offers;
   }
 
   public async create(dto: CreateUserDto, salt: string): Promise<DocumentType<UserEntity>> {
@@ -97,5 +95,9 @@ export class DefaultUserService implements UserService {
 
   public async findById(id: string): Promise<DocumentType<UserEntity> | null> {
     return this.userModel.findOne({id});
+  }
+
+  public async uploadAvatar(id: string, dto: UploadAvatarDto): Promise<DocumentType<UserEntity> | null> {
+    return this.userModel.findByIdAndUpdate(id, dto, {new: true}).exec();
   }
 }

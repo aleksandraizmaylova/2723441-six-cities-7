@@ -7,8 +7,7 @@ import { getMongoURI } from '../shared/helpers/index.js';
 import express, { Express } from 'express';
 import { Controller, ExceptionFilter } from '../shared/libs/rest/index.js';
 import { ParseTokenMiddleware } from '../shared/libs/rest/index.js';
-// import {OfferService} from '../shared/modules/offer/index.js';
-// import {UserService} from '../shared/modules/user/index.js';
+import cors from 'cors';
 
 @injectable()
 export class RestApplication {
@@ -22,9 +21,6 @@ export class RestApplication {
     @inject(Component.UserController) private readonly userController: Controller,
     @inject(Component.ExceptionFilter) private readonly appExceptionFilter: ExceptionFilter,
     @inject(Component.AuthExceptionFilter) private readonly authExceptionFilter: ExceptionFilter,
-    // @inject(Component.OfferService) private readonly offerService: OfferService,
-    // @inject(Component.UserService) private readonly userService: UserService,
-
   ) {
     this.server = express();
   }
@@ -52,19 +48,6 @@ export class RestApplication {
     this.logger.info('Try to init server…');
     await this._initServer();
     this.logger.info(`🚀 Server started on http://localhost:${this.config.get('PORT')}`);
-
-    // const result = await this.offerService.findPremiumByCity('Brussels');
-    // console.log(result);
-    // 722632bfe89e1550f4d2c268f4ae7a3d5d8fcc2b8394a34e959b2b180d3aaacd
-    // const aa = await this.userService.create({email: 'ooo@ooo.com', password: '123456', type: 'Standard', name: 'Lexa'}, this.config.get('SALT'));
-    // console.log(aa);
-    // const a = await this.userService.login({email: 'ooo@ooo.com', password: '123456'}, this.config.get('SALT'));
-    // console.log(a);
-    // const b = await this.userService.addFavourite({email: 'aaa@ooo.com', token: a}, '6af70c446328f688a64ad3bd');
-    // const b = await this.userService.create({name: 'test', type: 'Standard', email: 'acjn@zc.com', password: 'qwerty', avatarPath: ''}, 'jcanksan');
-    // const a = await this.userService.login({email: 'acjn@zc.com', password: 'qwerty'});
-    // const b = await this.userService.getFavourites({email: 'acjn@zc.com', token: '75649ecc0ee18439767883b30db5eb6785759229b4f42c8ed4138ca8b2ea09d8'});
-    // console.log(b);
   }
 
   private async _initDb() {
@@ -93,6 +76,7 @@ export class RestApplication {
       express.static(this.config.get('UPLOAD_DIRECTORY'))
     );
     this.server.use(authenticateMiddleware.execute.bind(authenticateMiddleware));
+    this.server.use(cors());
   }
 
   private async _initControllers() {

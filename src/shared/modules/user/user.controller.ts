@@ -1,12 +1,11 @@
 import { inject, injectable } from 'inversify';
 import { Request, Response } from 'express';
 import {
-  BaseController,
+  BaseController, CheckAnonymousMiddleware,
   HttpError,
-  HttpMethod,
+  HttpMethod, PrivateRouteMiddleware,
   UploadFileMiddleware,
   ValidateDtoMiddleware,
-  ValidateObjectIdMiddleware
 } from '../../libs/rest/index.js';
 import { Logger } from '../../libs/logger/index.js';
 import { Component } from '../../types/index.js';
@@ -21,6 +20,7 @@ import { CreateUserDto } from './dto/create-user.dto.js';
 import { LoginUserDto } from './dto/login-user.dto.js';
 import { AuthService } from '../auth/index.js';
 import { LoggedUserRdo } from './rdo/logged-user.rdo.js';
+import { UploadAvatarRequest } from './upload-avatar-request.type.js';
 
 @injectable()
 export class UserController extends BaseController {
@@ -37,7 +37,10 @@ export class UserController extends BaseController {
       path: '/register',
       method: HttpMethod.Post,
       handler: this.create,
-      middlewares: [new ValidateDtoMiddleware(CreateUserDto)]
+      middlewares: [
+        new CheckAnonymousMiddleware(),
+        new ValidateDtoMiddleware(CreateUserDto)
+      ]
     });
     this.addRoute({
       path: '/login',
@@ -45,14 +48,24 @@ export class UserController extends BaseController {
       handler: this.login,
       middlewares: [new ValidateDtoMiddleware(LoginUserDto)]
     });
-    this.addRoute({ path: '/login', method: HttpMethod.Get, handler: this.check });
-    this.addRoute({ path: '/logout', method: HttpMethod.Get, handler: this.logout });
     this.addRoute({
-      path: '/:userId/avatar',
+      path: '/login',
+      method: HttpMethod.Get,
+      handler: this.check,
+      middlewares: [new PrivateRouteMiddleware()]
+    });
+    this.addRoute({
+      path: '/logout',
+      method: HttpMethod.Get,
+      handler: this.logout,
+      middlewares: [new PrivateRouteMiddleware()]
+    });
+    this.addRoute({
+      path: '/avatar',
       method: HttpMethod.Post,
       handler: this.uploadAvatar,
       middlewares: [
-        new ValidateObjectIdMiddleware('userId'),
+        new PrivateRouteMiddleware(),
         new UploadFileMiddleware(this.configService.get('UPLOAD_DIRECTORY'), 'avatar'),
       ]
     });
@@ -98,20 +111,32 @@ export class UserController extends BaseController {
       );
     }
 
-    this.ok(res, fillDTO(LoggedUserRdo, result));
+    this.ok(res, fillDTO(UserRdo, result));
   }
 
   public async logout(
     { tokenPayload: { email }}: Request,
     res: Response,
   ) {
-    await this.userService.logout(email);
+    await this.authService.logout(email);
     this.noContent(res, null);
   }
 
-  public async uploadAvatar(req: Request, res: Response) {
-    this.created(res, {
-      filepath: req.file?.path
+  public async uploadAvatar(
+    { file, tokenPayload }: UploadAvatarRequest,
+    res: Response
+  ) {
+    if (!file) {
+      throw new HttpError(
+        StatusCodes.UNPROCESSABLE_ENTITY,
+        'Avatar file is required',
+        'UserController'
+      );
+    }
+
+    const result = await this.userService.uploadAvatar(tokenPayload.id, {
+      avatarPath: `/upload/${file.filename}`
     });
+    this.created(res, fillDTO(UserRdo, result));
   }
 }

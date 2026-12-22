@@ -16,7 +16,7 @@ export class UserRdo {
   public avatarPath!: string;
 
   @Expose()
-  public userType!: UserType;
+  public type!: UserType;
 
   @Expose()
   public favouriteOffers!: OfferRdo[];

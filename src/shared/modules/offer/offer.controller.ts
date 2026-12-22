@@ -1,8 +1,8 @@
 import { inject, injectable } from 'inversify';
 import { Request, Response } from 'express';
 import {
-  BaseController, DocumentExistsMiddleware,
-  HttpMethod, PrivateRouteMiddleware,
+  BaseController, CheckAuthorMiddleware, DocumentExistsMiddleware,
+  HttpMethod, PrivateRouteMiddleware, ValidateCityMiddleware,
   ValidateDtoMiddleware,
   ValidateObjectIdMiddleware
 } from '../../libs/rest/index.js';
@@ -17,7 +17,7 @@ import { UserService } from '../user/index.js';
 import { ParamOfferId } from './type/param-offerid.type.js';
 import { CommentRdo, CommentService, CreateCommentDto } from '../comment/index.js';
 import { CreateCommentRequest } from '../comment/types/create-comment-request.type.js';
-import { CheckAuthorMiddleware } from '../../libs/rest/middleware/check-author.middleware.js';
+import { UserRdo } from '../user/rdo/user.rdo.js';
 
 @injectable()
 export class OfferController extends BaseController {
@@ -84,6 +84,7 @@ export class OfferController extends BaseController {
         new PrivateRouteMiddleware(),
         new ValidateObjectIdMiddleware('offerId'),
         new ValidateDtoMiddleware(UpdateOfferDto),
+        new DocumentExistsMiddleware(this.offerService, 'Offer', 'offerId'),
         new CheckAuthorMiddleware(this.offerService, 'Offer', 'offerId'),
       ]
     });
@@ -94,13 +95,14 @@ export class OfferController extends BaseController {
       middlewares: [
         new PrivateRouteMiddleware(),
         new ValidateObjectIdMiddleware('offerId'),
+        new DocumentExistsMiddleware(this.offerService, 'Offer', 'offerId'),
         new CheckAuthorMiddleware(this.offerService, 'Offer', 'offerId'),
       ]
     });
     this.addRoute({ path: '/:city/premium',
       method: HttpMethod.Get,
       handler: this.getPremiumByCity,
-      middlewares: [new ValidateObjectIdMiddleware('offerId')]
+      middlewares: [new ValidateCityMiddleware()]
     });
     this.addRoute({
       path: '/:offerId/comments',
@@ -125,7 +127,8 @@ export class OfferController extends BaseController {
   }
 
   public async index(req: Request, res: Response): Promise<void> {
-    const offers = await this.offerService.find(req.tokenPayload);
+    const limit = typeof req.query.offersCount === 'string' && !isNaN(parseInt(req.query.offersCount, 10)) ? req.query.offersCount : undefined;
+    const offers = await this.offerService.find(req.tokenPayload, limit);
     this.ok(res, fillDTO(OfferRdo, offers));
   }
 
@@ -183,7 +186,7 @@ export class OfferController extends BaseController {
     res: Response
   ): Promise<void> {
     const offer = await this.userService.addFavourite(tokenPayload.id, params.offerId);
-    this.ok(res, fillDTO(FullOfferRdo, offer));
+    this.ok(res, fillDTO(UserRdo, offer));
   }
 
   public async deleteFavourite(
@@ -200,11 +203,12 @@ export class OfferController extends BaseController {
   }
 
   public async createComment(
-    { body, tokenPayload }: CreateCommentRequest,
+    { params, body, tokenPayload }: CreateCommentRequest,
     res: Response
   ): Promise<void> {
-    const comment = await this.commentService.create({ ...body, userId: tokenPayload.id });
-    await this.offerService.incCommentCount(body.offerId);
+    const comment = await this.commentService.create(params.offerId, { ...body, userId: tokenPayload.id });
+    await this.offerService.incCommentCount(params.offerId);
+    await this.offerService.updateRating(params.offerId, body.rating);
     this.created(res, fillDTO(CommentRdo, comment));
   }
 }

@@ -22,7 +22,7 @@ paths:
       tags:
         - users
       summary: Регистрация пользователя
-      description: Регистрирует нового пользователя.
+      description: Регистрирует нового пользователя. Доступно только анонимным клиентам.
 
       requestBody:
         description: Информация для создания нового пользователя.
@@ -40,6 +40,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/user'
 
+        "403":
+          description: Пользователь уже авторизован.
+
         "409":
           description: Пользователь с таким email уже существует.
 
@@ -51,7 +54,7 @@ paths:
       tags:
         - users
       summary: Авторизация пользователя
-      description: Авторизует пользователя на основе логина и пароля
+      description: Авторизует пользователя на основе логина и пароля.
       requestBody:
         description: Информация для авторизации.
         content:
@@ -62,25 +65,28 @@ paths:
 
       responses:
         "200":
-          description: Пользователь авторизован. Токен.
+          description: Пользователь авторизован. Email и токен.
           content:
             application/json:
               schema:
-                type: string
+                $ref: '#/components/schemas/loggedUser'
 
         "401":
-          description: Пользователь не авторизован.
+          description: Неверный пароль.
+
+        "404":
+          description: Пользователь не найден.
+
+        "422":
+          description: Данные не прошли валидацию.
 
     get:
       tags:
         - users
       summary: Проверка состояния пользователя
-      description: Возвращает информацию по авторизованному пользователю
-      parameters:
-        - name: token
-          in: header
-          schema:
-            type: string
+      description: Возвращает информацию по авторизованному пользователю.
+      security:
+        - bearerAuth: []
 
       responses:
         "200":
@@ -98,32 +104,63 @@ paths:
       tags:
         - users
       summary: Выход из закрытой части приложения
-      description: Осуществляет выход из закрытой части приложения
-      parameters:
-        - name: token
-          in: header
-          schema:
-            type: string
+      description: Осуществляет выход из закрытой части приложения.
+      security:
+        - bearerAuth: []
 
       responses:
-        "200":
+        "204":
           description: Сессия завершена.
 
         "401":
           description: Пользователь не авторизован.
 
+  /users/avatar:
+    post:
+      tags:
+        - users
+      summary: Загрузка аватара пользователя
+      description: Загружает аватар текущего авторизованного пользователя.
+      security:
+        - bearerAuth: []
+
+      requestBody:
+        description: Файл аватара в формате jpg, jpeg или png.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+              required:
+                - avatar
+        required: true
+
+      responses:
+        "201":
+          description: Аватар загружен. Объект пользователя.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/user'
+
+        "401":
+          description: Пользователь не авторизован.
+
+        "422":
+          description: Файл аватара не передан.
 
   /offers/create:
     post:
       tags:
         - offers
       summary: Создание нового предложения
-      description: Создает новое предложение аренды
-      parameters:
-        - name: token
-          in: header
-          schema:
-            type: string
+      description: Создает новое предложение аренды.
+      security:
+        - bearerAuth: []
+
       requestBody:
         description: Информация для создания нового предложения.
         content:
@@ -147,22 +184,22 @@ paths:
           description: Данные не прошли валидацию. Предложение не создано.
 
   /offers/{offerId}/edit:
-    put:
+    patch:
       tags:
         - offers
       summary: Редактирование предложения
-      description: Редактирует предложение аренды
+      description: Редактирует предложение аренды. Передаются только изменяемые поля.
+      security:
+        - bearerAuth: []
       parameters:
-        - name: token
-          in: header
-          schema:
-            type: string
+        - $ref: '#/components/parameters/offerId'
+
       requestBody:
         description: Информация для редактирования предложения.
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/createOffer'
+              $ref: '#/components/schemas/updateOffer'
         required: true
 
       responses:
@@ -173,11 +210,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/offer'
 
+        "400":
+          description: Некорректный идентификатор предложения.
+
         "401":
           description: Редактировать предложения могут только авторизованные клиенты.
 
         "403":
           description: Можно редактировать только свои предложения.
+
+        "404":
+          description: Предложение не найдено.
 
         "422":
           description: Данные не прошли валидацию. Предложение не отредактировано.
@@ -187,16 +230,18 @@ paths:
       tags:
         - offers
       summary: Удаление предложения по аренде
-      description: Удаляет предложение аренды
+      description: Удаляет предложение аренды.
+      security:
+        - bearerAuth: []
       parameters:
-        - name: token
-          in: header
-          schema:
-            type: string
+        - $ref: '#/components/parameters/offerId'
 
       responses:
         "204":
           description: Предложение удалено.
+
+        "400":
+          description: Некорректный идентификатор предложения.
 
         "401":
           description: Удалять предложения могут только авторизованные клиенты.
@@ -204,24 +249,31 @@ paths:
         "403":
           description: Можно удалять только свои предложения.
 
+        "404":
+          description: Предложение не найдено.
+
   /offers:
     get:
       tags:
         - offers
       summary: Список предложений по аренде
-      description: Выдает список предложение аренды
+      description: Выдает список предложений аренды.
+      security:
+        - bearerAuth: []
+        - {}
       parameters:
         - name: offersCount
           in: query
           required: false
-          description: Количество предложений. По умолчанию возвращается до 60 записей
+          description: Количество предложений. По умолчанию возвращается до 60 записей.
           schema:
             type: integer
+            minimum: 1
             default: 60
 
       responses:
         "200":
-          description: Список опубликованных предложений
+          description: Список опубликованных предложений.
           content:
             application/json:
               schema:
@@ -234,31 +286,42 @@ paths:
       tags:
         - offers
       summary: Детальная информация по предложению
-      description: Выдает детальную информацию по предложению
+      description: Выдает детальную информацию по предложению.
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/offerId'
 
       responses:
         "200":
-          description: Детальная информация по предложению выдана
+          description: Детальная информация по предложению выдана.
           content:
             application/json:
               schema:
-                allOf:
-                  - $ref: '#/components/schemas/offer'
-                  - type: object
-                    properties:
-                      isFavourite:
-                        type: boolean
+                $ref: '#/components/schemas/offer'
+
+        "400":
+          description: Некорректный идентификатор предложения.
+
+        "404":
+          description: Предложение не найдено.
 
   /offers/{offerId}/comments:
     get:
       tags:
         - comments
       summary: Список комментариев для предложения
-      description: Выдает список комментариев для предложения
+      description: Выдает список комментариев для предложения.
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/offerId'
 
       responses:
         "200":
-          description: Список комментариев для предложения выдан
+          description: Список комментариев для предложения выдан.
           content:
             application/json:
               schema:
@@ -267,22 +330,28 @@ paths:
                 items:
                   $ref: '#/components/schemas/comment'
 
+        "400":
+          description: Некорректный идентификатор предложения.
+
+        "404":
+          description: Предложение не найдено.
+
     post:
       tags:
         - comments
       summary: Добавление комментария
-      description: Публикует новый комментарий
+      description: Публикует новый комментарий.
+      security:
+        - bearerAuth: []
       parameters:
-        - name: token
-          in: header
-          schema:
-            type: string
+        - $ref: '#/components/parameters/offerId'
+
       requestBody:
-        description: Текст комментария.
+        description: Текст и рейтинг комментария.
         content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/createComment'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/createComment'
         required: true
 
       responses:
@@ -293,8 +362,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/comment'
 
+        "400":
+          description: Некорректный идентификатор предложения.
+
         "401":
           description: Добавлять комментарии могут только авторизованные клиенты.
+
+        "404":
+          description: Предложение не найдено.
 
         "422":
           description: Данные не прошли валидацию. Комментарий не опубликован.
@@ -304,11 +379,21 @@ paths:
       tags:
         - offers
       summary: Премиальные предложения для города
-      description: Выдает список премиальные предложения для города {city}
+      description: Выдает список премиальных предложений для города {city}.
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - name: city
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [Paris, Cologne, Brussels, Amsterdam, Hamburg, Dusseldorf]
 
       responses:
         "200":
-          description: Список премиальные предложения для города {city}
+          description: Список премиальных предложений для города {city}.
           content:
             application/json:
               schema:
@@ -317,21 +402,21 @@ paths:
                 items:
                   $ref: '#/components/schemas/offerShort'
 
+        "400":
+          description: Некорректный город.
+
   /offers/favourite:
     get:
       tags:
         - offers
       summary: Список избранных предложений
-      description: Выдает список избранных предложений
-      parameters:
-        - name: token
-          in: header
-          schema:
-            type: string
+      description: Выдает список избранных предложений.
+      security:
+        - bearerAuth: []
 
       responses:
         "200":
-          description: Список избранных предложений
+          description: Список избранных предложений.
           content:
             application/json:
               schema:
@@ -340,49 +425,74 @@ paths:
                   $ref: '#/components/schemas/offerShort'
 
         "401":
-          description: Список избранных предложений доступен только авторизованным клиентам
+          description: Список избранных предложений доступен только авторизованным клиентам.
 
   /offers/favourite/{offerId}/add:
     post:
       tags:
         - offers
       summary: Добавление предложения в избранное
-      description: Добавляет предложение в избранное
+      description: Добавляет предложение в избранное.
+      security:
+        - bearerAuth: []
       parameters:
-        - name: token
-          in: header
-          schema:
-            type: string
+        - $ref: '#/components/parameters/offerId'
 
       responses:
         "200":
-          description: Предложение добавлено в избранное
+          description: Предложение добавлено в избранное.
+
+        "400":
+          description: Некорректный идентификатор предложения.
 
         "401":
-          description: Список избранных предложений доступен только авторизованным клиентам
+          description: Добавлять предложения в избранное могут только авторизованные клиенты.
+
+        "404":
+          description: Предложение не найдено.
 
   /offers/favourite/{offerId}/delete:
     delete:
       tags:
         - offers
       summary: Удаление предложения из избранного
-      description: Удаляет предложение из избранного
+      description: Удаляет предложение из избранного.
+      security:
+        - bearerAuth: []
       parameters:
-        - name: token
-          in: header
-          schema:
-            type: string
+        - $ref: '#/components/parameters/offerId'
 
       responses:
         "204":
-          description: Предложение удалено из избранного
+          description: Предложение удалено из избранного.
+
+        "400":
+          description: Некорректный идентификатор предложения.
 
         "401":
-          description: Список избранных предложений доступен только авторизованным клиентам
+          description: Удалять предложения из избранного могут только авторизованные клиенты.
 
+        "404":
+          description: Предложение не найдено.
 
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    offerId:
+      name: offerId
+      in: path
+      required: true
+      description: Идентификатор предложения.
+      schema:
+        type: string
+        example: 6329c3d6a04ab1061c6425ea
+
   schemas:
     createUser:
       type: object
@@ -404,11 +514,17 @@ components:
           maxLength: 12
         avatarPath:
           type: string
-          default: photo.png
+          default: avatar.jpg
           pattern: '\.(jpg|jpeg|png)$'
-        userType:
+        type:
           type: string
-          enum: [обычный, pro]
+          enum: [Pro, Standard]
+
+      required:
+        - email
+        - name
+        - password
+        - type
 
     loginUser:
       type: object
@@ -423,6 +539,25 @@ components:
           example: 123456
           minLength: 6
           maxLength: 12
+
+      required:
+        - email
+        - password
+
+    loggedUser:
+      type: object
+
+      properties:
+        email:
+          type: string
+          example: keks@htmlacademy.ru
+          format: email
+        token:
+          type: string
+
+      required:
+        - email
+        - token
 
     user:
       type: object
@@ -442,16 +577,40 @@ components:
           maxLength: 15
         avatarPath:
           type: string
-          default: photo.png
+          default: avatar.jpg
           pattern: '\.(jpg|jpeg|png)$'
-        userType:
+        type:
           type: string
-          enum: [обычный, pro]
+          enum: [Pro, Standard]
         favouriteOffers:
           type: array
+          description: Идентификаторы предложений, добавленных в избранное.
           items:
-            $ref: '#/components/schemas/offer'
+            type: string
 
+      required:
+        - id
+        - email
+        - name
+        - avatarPath
+        - type
+
+    coordinates:
+      type: object
+
+      properties:
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+
+      required:
+        - latitude
+        - longitude
 
     baseOffer:
       type: object
@@ -476,32 +635,30 @@ components:
           minimum: 100
           maximum: 100000
 
+      required:
+        - title
+        - city
+        - preview
+        - isPremium
+        - accommodationType
+        - rentalCost
+
     offer:
       allOf:
-        - $ref: '#/components/schemas/baseOffer'
+        - $ref: '#/components/schemas/offerShort'
         - type: object
 
           properties:
-            id:
-              type: string
             description:
               type: string
               minLength: 20
               maxLength: 1024
-            publishDate:
-              type: string
-              format: date
             photos:
               type: array
               minItems: 6
               maxItems: 6
               items:
                 type: string
-            rating:
-              type: number
-              minimum: 1
-              maximum: 5
-              multipleOf: 0.1
             roomsCount:
               type: integer
               minimum: 1
@@ -517,10 +674,17 @@ components:
                 enum: [Breakfast, Air conditioning, Laptop friendly workspace, Baby seat, Washer, Towels, Fridge]
             author:
               $ref: '#/components/schemas/user'
-            commentsCount:
-              type: integer
             coordinates:
-              type: string
+              $ref: '#/components/schemas/coordinates'
+
+          required:
+            - description
+            - photos
+            - roomsCount
+            - guestsCount
+            - amenities
+            - author
+            - coordinates
 
     createOffer:
       allOf:
@@ -532,12 +696,20 @@ components:
               type: string
               minLength: 20
               maxLength: 1024
+            publishDate:
+              type: string
+              format: date-time
             photos:
               type: array
               minItems: 6
               maxItems: 6
               items:
                 type: string
+            rating:
+              type: number
+              minimum: 1
+              maximum: 5
+              multipleOf: 0.1
             roomsCount:
               type: integer
               minimum: 1
@@ -548,11 +720,81 @@ components:
               maximum: 10
             amenities:
               type: array
+              minItems: 1
+              uniqueItems: true
               items:
                 type: string
                 enum: [Breakfast, Air conditioning, Laptop friendly workspace, Baby seat, Washer, Towels, Fridge]
             coordinates:
-              type: string
+              $ref: '#/components/schemas/coordinates'
+
+          required:
+            - description
+            - publishDate
+            - photos
+            - rating
+            - roomsCount
+            - guestsCount
+            - amenities
+            - coordinates
+
+    updateOffer:
+      type: object
+
+      properties:
+        title:
+          type: string
+          minLength: 10
+          maxLength: 100
+        description:
+          type: string
+          minLength: 20
+          maxLength: 1024
+        publishDate:
+          type: string
+          format: date-time
+        city:
+          type: string
+          enum: [Paris, Cologne, Brussels, Amsterdam, Hamburg, Dusseldorf]
+        preview:
+          type: string
+        photos:
+          type: array
+          minItems: 6
+          maxItems: 6
+          items:
+            type: string
+        isPremium:
+          type: boolean
+        rating:
+          type: number
+          minimum: 1
+          maximum: 5
+          multipleOf: 0.1
+        accommodationType:
+          type: string
+          enum: [apartment, house, room, hotel]
+        roomsCount:
+          type: integer
+          minimum: 1
+          maximum: 8
+        guestsCount:
+          type: integer
+          minimum: 1
+          maximum: 10
+        rentalCost:
+          type: number
+          minimum: 100
+          maximum: 100000
+        amenities:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [Breakfast, Air conditioning, Laptop friendly workspace, Baby seat, Washer, Towels, Fridge]
+        coordinates:
+          $ref: '#/components/schemas/coordinates'
 
     offerShort:
       allOf:
@@ -566,7 +808,7 @@ components:
               type: boolean
             publishDate:
               type: string
-              format: date
+              format: date-time
             rating:
               type: number
               minimum: 1
@@ -574,25 +816,41 @@ components:
               multipleOf: 0.1
             commentsCount:
               type: integer
+              minimum: 0
 
+          required:
+            - id
+            - isFavourite
+            - publishDate
+            - rating
+            - commentsCount
 
     comment:
       type: object
 
       properties:
+        id:
+          type: string
         text:
           type: string
           minLength: 5
           maxLength: 1024
         publishDate:
           type: string
-          format: date
+          format: date-time
         rating:
-          type: number
+          type: integer
           minimum: 1
           maximum: 5
         author:
           $ref: '#/components/schemas/user'
+
+      required:
+        - id
+        - text
+        - publishDate
+        - rating
+        - author
 
     createComment:
       type: object
@@ -602,12 +860,11 @@ components:
           type: string
           minLength: 5
           maxLength: 1024
-        publishDate:
-          type: string
-          format: date
         rating:
-          type: number
+          type: integer
           minimum: 1
           maximum: 5
-        author:
-          $ref: '#/components/schemas/user'
+
+      required:
+        - text
+        - rating
